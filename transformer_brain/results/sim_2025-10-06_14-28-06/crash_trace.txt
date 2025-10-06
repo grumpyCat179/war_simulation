@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "C:\Kishan\rl_projects\transformer_brain\war_simulation\main.py", line 117, in main
+    viewer.run(engine, registry, stats, tick_limit=config.TICK_LIMIT, target_fps=config.TARGET_FPS)
+  File "C:\Kishan\rl_projects\transformer_brain\war_simulation\ui\viewer.py", line 454, in run
+    engine.run_tick()
+  File "C:\Users\ayush\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\utils\_contextlib.py", line 116, in decorate_context
+    return func(*args, **kwargs)
+  File "C:\Kishan\rl_projects\transformer_brain\war_simulation\engine\tick.py", line 157, in run_tick
+    obs = self._build_transformer_obs(alive_idx, pos_xy)
+  File "C:\Users\ayush\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\utils\_contextlib.py", line 116, in decorate_context
+    return func(*args, **kwargs)
+  File "C:\Kishan\rl_projects\transformer_brain\war_simulation\engine\tick.py", line 122, in _build_transformer_obs
+    from engine.ray_engine.raycast_firsthit import build_unit_map
+ModuleNotFoundError: No module named 'engine'

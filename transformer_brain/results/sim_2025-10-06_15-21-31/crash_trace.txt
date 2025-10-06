@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "C:\Kishan\rl_projects\transformer_brain\war_simulation\main.py", line 117, in main
+    viewer.run(engine, registry, stats, tick_limit=config.TICK_LIMIT, target_fps=config.TARGET_FPS)
+  File "C:\Kishan\rl_projects\transformer_brain\war_simulation\ui\viewer.py", line 503, in run
+    self.hud_panel.draw(self.screen, state_data)
+  File "C:\Kishan\rl_projects\transformer_brain\war_simulation\ui\viewer.py", line 269, in draw
+    self.viewer.minimap.draw(surf, hud, state_data)
+  File "C:\Kishan\rl_projects\transformer_brain\war_simulation\ui\viewer.py", line 358, in draw
+    pygame.draw.rect(surf, COLORS["marker"], cam_rect_map, 1)
+KeyError: 'marker'

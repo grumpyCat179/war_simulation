@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "C:\Kishan\rl_projects\transformer_brain\war_simulation\main.py", line 117, in main
+    viewer.run(engine, registry, stats, tick_limit=config.TICK_LIMIT, target_fps=config.TARGET_FPS)
+  File "C:\Kishan\rl_projects\transformer_brain\war_simulation\ui\viewer.py", line 454, in run
+    engine.run_tick()
+  File "C:\Users\ayush\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\utils\_contextlib.py", line 116, in decorate_context
+    return func(*args, **kwargs)
+  File "C:\Kishan\rl_projects\transformer_brain\war_simulation\engine\tick.py", line 225, in run_tick
+    self.heatmap_presence_red.index_put_((pos_y[red_mask], pos_x[red_mask]), torch.tensor(1, device=self.device), accumulate=True)
+RuntimeError: expected scalar type Long but found Int

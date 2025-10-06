@@ -1,0 +1,39 @@
+{
+  "status": "ok",
+  "duration_sec": 17.581,
+  "final_tick": 57,
+  "final_scores": {
+    "red": 1.950000000000001,
+    "blue": 2.3
+  },
+  "config": {
+    "summary": "[final_war_sim] dev=cuda grid=100x100 start=50/team obs=535 acts=41 AMP=on",
+    "GRID_W": 100,
+    "GRID_H": 100,
+    "START_PER_TEAM": 50,
+    "MAX_AGENTS": 150,
+    "OBS_DIM": 535,
+    "NUM_ACTIONS": 41,
+    "MAX_HP": 1.0,
+    "BASE_ATK": 0.4,
+    "AMP": true,
+    "PPO": {
+      "WINDOW_TICKS": 128,
+      "LR": 0.0003,
+      "EPOCHS": 3,
+      "CLIP": 0.2,
+      "ENTROPY_COEF": 0.01,
+      "VALUE_COEF": 0.5,
+      "MAX_GRAD_NORM": 1.0
+    },
+    "REWARDS": {
+      "KILL": 3.0,
+      "DEATH": -0.6,
+      "CAPTURE_TICK": 0.05,
+      "PPO_REWARD_KILL_INDIVIDUAL": 5.0,
+      "PPO_REWARD_CONTESTED_CP": 0.01
+    },
+    "SPAWN_MODE": "uniform"
+  },
+  "error": null
+}
