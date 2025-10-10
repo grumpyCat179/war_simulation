@@ -1,26 +1,22 @@
-from typing import Tuple
+# war_simulation/agent/transformer_brain.py
+from typing import Tuple, Optional
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import config
+from .. import config
 
 # --- Transformer Building Blocks ---
 
 class CrossAttentionBlock(nn.Module):
-    """
-    A single block of Cross-Attention followed by a Feed-Forward network.
-    Includes residual connections and layer normalization.
-    """
+    """A single block of Cross-Attention followed by a Feed-Forward network."""
     def __init__(self, embed_dim: int, num_heads: int = 1):
         super().__init__()
         self.embed_dim = embed_dim
         self.attn = nn.MultiheadAttention(embed_dim, num_heads, batch_first=True)
         self.norm1 = nn.LayerNorm(embed_dim)
         self.ffn = nn.Sequential(
-            nn.Linear(embed_dim, embed_dim * 2),
-            nn.GELU(),
-            nn.Linear(embed_dim * 2, embed_dim),
+            nn.Linear(embed_dim, embed_dim * 2), nn.GELU(), nn.Linear(embed_dim * 2, embed_dim),
         )
         self.norm2 = nn.LayerNorm(embed_dim)
 
@@ -32,19 +28,14 @@ class CrossAttentionBlock(nn.Module):
         return x
 
 class SelfAttentionBlock(nn.Module):
-    """
-    A single block of Self-Attention followed by a Feed-Forward network.
-    Includes residual connections and layer normalization.
-    """
+    """A single block of Self-Attention followed by a Feed-Forward network."""
     def __init__(self, embed_dim: int, num_heads: int = 1):
         super().__init__()
         self.embed_dim = embed_dim
         self.attn = nn.MultiheadAttention(embed_dim, num_heads, batch_first=True)
         self.norm1 = nn.LayerNorm(embed_dim)
         self.ffn = nn.Sequential(
-            nn.Linear(embed_dim, embed_dim * 2),
-            nn.GELU(),
-            nn.Linear(embed_dim * 2, embed_dim),
+            nn.Linear(embed_dim, embed_dim * 2), nn.GELU(), nn.Linear(embed_dim * 2, embed_dim),
         )
         self.norm2 = nn.LayerNorm(embed_dim)
 
@@ -55,96 +46,83 @@ class SelfAttentionBlock(nn.Module):
         x = self.norm2(x + ffn_output)
         return x
 
-
-# --- The Main Transformer Brain ---
+# --- The Main Transformer Brain with Memory ---
 
 class TransformerBrain(nn.Module):
-    """
-    A transformer-based brain that processes observations by treating raycasts
-    as a sequence of tokens and enriching them with the agent's state via attention.
-    """
-    def __init__(self, obs_dim: int, act_dim: int, embed_dim: int = 32, mlp_hidden: int = 128):
+    """Transformer-based brain with a GRUCell for memory across ticks."""
+    def __init__(self, obs_dim: int, act_dim: int, embed_dim: int = 32, mlp_hidden: int = 128, gru_hidden: int = 128):
         super().__init__()
-        self.obs_dim = int(obs_dim)
-        self.act_dim = int(act_dim)
-        self.embed_dim = int(embed_dim)
+        self.obs_dim, self.act_dim = int(obs_dim), int(act_dim)
+        self.embed_dim, self.gru_hidden_dim = int(embed_dim), int(gru_hidden)
 
-        self.num_rays = 64
-        self.ray_feat_dim = 8
+        self.num_rays, self.ray_feat_dim = 64, 8
         self.rich_feat_dim = self.obs_dim - (self.num_rays * self.ray_feat_dim)
-        
         if self.rich_feat_dim <= 0:
-            raise ValueError(f"obs_dim ({obs_dim}) is not large enough for {self.num_rays} rays.")
+            raise ValueError(f"obs_dim ({obs_dim}) is not large enough for ray features.")
 
         self.ray_embed_norm = nn.LayerNorm(self.ray_feat_dim)
         self.ray_embed_proj = nn.Linear(self.ray_feat_dim, self.embed_dim)
-
         self.rich_embed_norm = nn.LayerNorm(self.rich_feat_dim)
         self.rich_embed_proj = nn.Linear(self.rich_feat_dim, self.embed_dim)
-
         self.positional_encoding = nn.Parameter(torch.randn(1, self.num_rays, self.embed_dim))
-
         self.cross_attention = CrossAttentionBlock(self.embed_dim)
         self.self_attention = SelfAttentionBlock(self.embed_dim)
 
-        mlp_input_dim = self.embed_dim * 2
-        self.fc_in = nn.Linear(mlp_input_dim, mlp_hidden)
+        transformer_out_dim = self.embed_dim * 2
+        self.gru = nn.GRUCell(transformer_out_dim, self.gru_hidden_dim)
+        self.fc_in = nn.Linear(self.gru_hidden_dim, mlp_hidden)
         self.fc1 = nn.Linear(mlp_hidden, mlp_hidden)
         self.actor = nn.Linear(mlp_hidden, self.act_dim)
         self.critic = nn.Linear(mlp_hidden, 1)
-
         self.init_weights()
 
     def init_weights(self):
         for m in self.modules():
             if isinstance(m, nn.Linear):
                 nn.init.xavier_uniform_(m.weight)
-                if m.bias is not None:
-                    nn.init.zeros_(m.bias)
-    
-    # --- NEW: Specific, JIT-compatible helper methods ---
-    # This replaces the generic '_norm_then_linear' which caused scripting errors.
+                if m.bias is not None: nn.init.zeros_(m.bias)
+            elif isinstance(m, nn.LayerNorm):
+                nn.init.ones_(m.weight); nn.init.zeros_(m.bias)
+
+    # In _embed_rays
     def _embed_rays(self, rays_raw: torch.Tensor) -> torch.Tensor:
-        """Embeds ray features using a JIT-safe sequence."""
-        x_norm = self.ray_embed_norm(rays_raw.float())
+        x_norm = self.ray_embed_norm(rays_raw)
+        # Cast the float32 tensor back to the model's dtype BEFORE the linear layer
         return self.ray_embed_proj(x_norm.to(dtype=self.ray_embed_proj.weight.dtype))
 
+    # In _embed_rich
     def _embed_rich(self, rich_raw: torch.Tensor) -> torch.Tensor:
-        """Embeds rich features using a JIT-safe sequence."""
-        x_norm = self.rich_embed_norm(rich_raw.float())
+        x_norm = self.rich_embed_norm(rich_raw)
+        # Cast the float32 tensor back to the model's dtype BEFORE the linear layer
         return self.rich_embed_proj(x_norm.to(dtype=self.rich_embed_proj.weight.dtype))
-    # --- END NEW ---
 
-    def forward(self, obs: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+    def forward(self, obs: torch.Tensor, hidden_state: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         B = obs.shape[0]
+        # --- FIX: Handle optional hidden_state for stateless training calls ---
+        if hidden_state is None:
+            model_dtype = self.gru.weight_ih.dtype
+            hidden_state = torch.zeros(B, self.gru_hidden_dim, device=obs.device, dtype=obs.dtype)
 
         rays_raw = obs[:, :self.num_rays * self.ray_feat_dim].view(B, self.num_rays, self.ray_feat_dim)
         rich_raw = obs[:, self.num_rays * self.ray_feat_dim:]
-
-        # Use the new, specific helper methods
         ray_tokens = self._embed_rays(rays_raw)
         rich_token = self._embed_rich(rich_raw).unsqueeze(1)
-
         ray_tokens = ray_tokens + self.positional_encoding
         contextual_ray_tokens = self.cross_attention(query=ray_tokens, key_value=rich_token)
         processed_ray_tokens = self.self_attention(contextual_ray_tokens)
-
         pooled_ray_summary = processed_ray_tokens.mean(dim=1)
-        mlp_input = torch.cat([pooled_ray_summary, rich_token.squeeze(1)], dim=-1)
-
-        h = F.gelu(self.fc_in(mlp_input))
+        transformer_output = torch.cat([pooled_ray_summary, rich_token.squeeze(1)], dim=-1)
+        new_hidden_state = self.gru(transformer_output, hidden_state)
+        h = F.gelu(self.fc_in(new_hidden_state))
         h = F.gelu(self.fc1(h))
-
         logits = self.actor(h)
         value = self.critic(h)
-
-        return logits, value
+        return logits, value, new_hidden_state
 
     def param_count(self) -> int:
-        """Utility to count the total number of trainable parameters."""
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
 
 def scripted_transformer_brain(obs_dim: int, act_dim: int) -> torch.jit.ScriptModule:
-    """TorchScript brain for non-PPO runs."""
     model = TransformerBrain(obs_dim, act_dim)
-    return torch.jit.script(model)# 
+    model.to(dtype=config.TORCH_DTYPE)
+    return torch.jit.script(model)

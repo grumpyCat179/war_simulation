@@ -1,9 +1,10 @@
+# war_simulation/engine/agent_registry.py
 from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Dict, Optional
 import torch
 import torch.nn as nn
-import config
+import war_simulation.config as config
 
 # ================================================================
 # Column layout (Struct-of-Arrays for GPU efficiency)
@@ -18,11 +19,12 @@ COL_UNIT  = 5       # float: 1.0 = Soldier, 2.0 = Archer
 COL_HP_MAX = 6      # float: maximum health points for this agent
 COL_VISION = 7      # float: vision range in cells for this agent
 COL_ATK    = 8      # float: attack power for this agent
-# --- NEW: UNIQUE AGENT ID ---
 COL_AGENT_ID = 9    # float: permanent unique ID for this agent
+# --- NEW: GENEALOGY ---
+COL_PARENT_ID = 10  # float: permanent unique ID of the agent's creator (-1 for originals)
 
 # Update the total number of features
-NUM_COLS = 10
+NUM_COLS = 11
 
 # Ensure config matches this new layout if it's used elsewhere
 if hasattr(config, 'AGENT_FEATURES'):
@@ -54,7 +56,7 @@ class AgentsRegistry:
         self.device = grid.device
         self.capacity = int(config.MAX_AGENTS)
 
-        # --- NEW: Unique ID counter ---
+        # Unique ID counter
         self._next_agent_id: int = 0
 
         # Main agent tensor (SoA layout)
@@ -64,6 +66,7 @@ class AgentsRegistry:
             device=config.TORCH_DEVICE
         )
         self.agent_data[:, COL_ALIVE] = 0.0
+        self.agent_data[:, COL_PARENT_ID] = -1.0 # Default to no parent
 
         # Brains are stored separately
         self.brains: List[Optional[nn.Module]] = [None] * self.capacity
@@ -72,18 +75,19 @@ class AgentsRegistry:
         # Add column constants as instance attributes for easy access
         self.COL_ALIVE, self.COL_TEAM, self.COL_X, self.COL_Y, self.COL_HP, self.COL_UNIT = 0, 1, 2, 3, 4, 5
         self.COL_HP_MAX, self.COL_VISION, self.COL_ATK, self.COL_AGENT_ID = 6, 7, 8, 9
+        self.COL_PARENT_ID = 10
 
 
     def clear(self) -> None:
         """Reset all agents (keeps capacity)."""
         self.agent_data.zero_()
         self.agent_data[:, COL_ALIVE] = 0.0
+        self.agent_data[:, COL_PARENT_ID] = -1.0
         self.brains = [None] * self.capacity
         self.generations = [0] * self.capacity
-        # --- NEW: Reset ID counter on clear ---
+        # Reset ID counter on clear
         self._next_agent_id = 0
 
-    # --- NEW: Method to get the next available unique ID ---
     def get_next_id(self) -> int:
         """Returns the next available unique agent ID and increments the counter."""
         agent_id = self._next_agent_id
@@ -94,7 +98,8 @@ class AgentsRegistry:
         self,
         slot: int,
         *,
-        agent_id: int, # --- NEW: Required parameter
+        agent_id: int,
+        parent_id: int, # --- NEW: Required parameter
         team_is_red: bool,
         x: int,
         y: int,
@@ -118,10 +123,11 @@ class AgentsRegistry:
         d[slot, COL_HP]    = float(hp)
         d[slot, COL_ATK]   = float(atk)
         d[slot, COL_UNIT]  = float(unit)
-        d[slot, COL_HP_MAX] = float(hp_max)
+        d[slot, COL_HP_MAX]= float(hp_max)
         d[slot, COL_VISION]= float(vision_range)
-        # --- NEW: Store the permanent unique ID ---
         d[slot, COL_AGENT_ID] = float(agent_id)
+        # --- NEW: Store the parent's unique ID ---
+        d[slot, COL_PARENT_ID] = float(parent_id)
 
         self.brains[slot]  = brain.to(self.device)
         self.generations[slot] = int(generation)

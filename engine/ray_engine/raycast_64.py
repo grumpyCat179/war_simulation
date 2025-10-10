@@ -3,7 +3,7 @@ from typing import Optional
 import torch
 import numpy as np
 
-import config
+import war_simulation.config as config
 
 # Grid channels:
 #   0: occupancy (0 empty, 1 wall, 2 red, 3 blue)
@@ -75,8 +75,16 @@ def raycast64_firsthit(
     is_wall = (occ == 1) & active
     has_agent = (grid[2][y, x] >= 0) & active
 
-    idx_wall = torch.where(is_wall.any(dim=-1), is_wall.to(torch.float32).argmax(dim=-1), -1)
-    idx_agent = torch.where(has_agent.any(dim=-1), has_agent.to(torch.float32).argmax(dim=-1), -1)
+    idx_wall = torch.where(
+        is_wall.any(dim=-1), 
+        is_wall.to(torch.float32).argmax(dim=-1), 
+        torch.full(is_wall.shape[:-1], -1, device=device, dtype=torch.long)
+    )
+    idx_agent = torch.where(
+        has_agent.any(dim=-1), 
+        has_agent.to(torch.float32).argmax(dim=-1), 
+        torch.full(has_agent.shape[:-1], -1, device=device, dtype=torch.long)
+    )
 
     first_kind = torch.full((N, 64), 0, dtype=torch.int64, device=device)
     first_idx  = torch.full((N, 64), -1, dtype=torch.long, device=device)

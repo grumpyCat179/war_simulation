@@ -4,7 +4,7 @@ from typing import List, Tuple
 import random
 import torch
 
-import config
+from .. import config
 
 # Grid channels:
 #   0: occupancy (0 empty, 1 wall, 2 red, 3 blue)

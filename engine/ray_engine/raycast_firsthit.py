@@ -1,8 +1,10 @@
+# war_simulation/engine/ray_engine/raycast_firsthit.py
 from __future__ import annotations
 from typing import Optional
 import torch
 
-import config
+from ... import config
+from ..agent_registry import COL_UNIT
 
 # Grid channels:
 #   0: occupancy (0 empty, 1 wall, 2 red, 3 blue)
@@ -26,28 +28,22 @@ DIRS8 = torch.tensor([
 _TYPE_CLASSES = 6
 
 
+
 @torch.no_grad()
 def build_unit_map(agent_data: torch.Tensor, grid: torch.Tensor) -> torch.Tensor:
-    """
-    Build an HxW int32 map of unit types from registry tensor and grid agent ids.
-    -1 where empty/no agent; else 1 (soldier) or 2 (archer).
-    """
     H, W = int(grid.size(1)), int(grid.size(2))
-    unit_map = torch.full((H, W), -1, dtype=torch.int32, device=grid.device)
+    unit_map = torch.full((H, W), -1, dtype=torch.long, device=grid.device)
 
-    ids = grid[2].to(torch.long)  # (H,W) -1 if empty
+    ids = grid[2].to(torch.long)
     has_agent = ids >= 0
     if not has_agent.any():
         return unit_map
 
-    # Gather unit types by agent id and scatter into map
-    # agent_data shape: (N, features); COL_UNIT assumed to be float with values {1.0,2.0}
-    from ..agent_registry import COL_UNIT  # local import to avoid circulars
-    units_by_id = agent_data[:, COL_UNIT].to(torch.int32)  # (N,)
+    units_by_id = agent_data[:, COL_UNIT].to(torch.long)
     picked = torch.where(
         has_agent,
         units_by_id[ids.clamp_min(0)],
-        torch.tensor(-1, device=grid.device, dtype=torch.int32),
+        torch.tensor(-1, device=grid.device, dtype=torch.long),
     )
     unit_map.copy_(picked)
     return unit_map
@@ -109,16 +105,16 @@ def raycast8_firsthit(
     idx_wall = torch.where(
         any_wall,
         is_wall.to(torch.float32).argmax(dim=-1),
-        torch.full(is_wall.shape[:-1], -1, device=device, dtype=torch.long),
-    )  # (N,8)
+        torch.full(is_wall.shape[:-1], -1, device=device, dtype=torch.long), # <-- CORRECTED
+    ) 
 
     # First agent step index
     any_agent = has_agent.any(dim=-1)
     idx_agent = torch.where(
         any_agent,
         has_agent.to(torch.float32).argmax(dim=-1),
-        torch.full(has_agent.shape[:-1], -1, device=device, dtype=torch.long),
-    )  # (N,8)
+        torch.full(has_agent.shape[:-1], -1, device=device, dtype=torch.long), # <-- CORRECTED
+    )
 
     # Resolve which occurs first (prefer smaller non-negative index)
     first_kind = torch.full((N, 8), 0, dtype=torch.int64, device=device)  # 0 none

@@ -4,13 +4,13 @@ import numpy as np
 import torch
 from datetime import datetime
 
-from codex_bellum.engine.grid import make_grid
-from codex_bellum.engine.agent_registry import AgentsRegistry
-from codex_bellum.engine.tick import TickEngine
-from codex_bellum.engine.spawn import spawn_uniform_random
-from codex_bellum.simulation.stats import SimulationStats
-from codex_bellum.utils.persistence import ResultsWriter
-from codex_bellum import config
+from engine.grid import make_grid
+from engine.agent_registry import AgentsRegistry
+from engine.tick import TickEngine
+from engine.spawn import spawn_uniform_random
+from simulation.stats import SimulationStats
+from utils.persistence import ResultsWriter
+import config
 
 
 def record_sim(fps=30, sample_every=1, limit_ticks=10000, scale=4):

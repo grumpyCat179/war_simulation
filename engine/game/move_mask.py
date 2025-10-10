@@ -1,6 +1,6 @@
 from __future__ import annotations
 import torch
-import config
+import war_simulation.config as config
 
 # 8 directions (dx, dy): N, NE, E, SE, S, SW, W, NW
 DIRS8 = torch.tensor([

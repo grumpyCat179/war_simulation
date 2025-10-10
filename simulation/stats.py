@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Dict, List
 import time
 
-import config
+import war_simulation.config as config
 
 TEAM_RED  = "red"
 TEAM_BLUE = "blue"
@@ -75,7 +75,11 @@ class SimulationStats:
         t = self._team(team)
         t.deaths += int(count)
         t.score += float(count) * float(config.TEAM_DEATH_PENALTY)
-
+    def add_metabolic_death(self, team: str, count: int = 1) -> None:
+            """Apply harsher penalty for metabolic deaths to discourage starvation."""
+            t = self._team(team)
+            t.deaths += int(count)
+            t.score += float(count) * float(config.TEAM_METABOLIC_DEATH_PENALTY)
     # NEW: capture points
     def add_capture_points(self, team: str, amount: float) -> None:
         t = self._team(team)

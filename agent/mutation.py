@@ -3,12 +3,12 @@ from typing import Optional
 import torch
 import torch.nn as nn
 
-import config
+from .. import config
 
 # ---------------- Config (safe defaults; override in config.py) ----------------
 MUTATION_TWEAK_PROB        = getattr(config, "MUTATION_TWEAK_PROB", 0.70)      # chance to add small noise
 MUTATION_TWEAK_FRAC        = getattr(config, "MUTATION_TWEAK_FRAC", 0.003)     # ~0.3% weights
-MUTATION_TWEAK_STD         = getattr(config, "MUTATION_TWEAK_STD", 0.01)       # N(0, std)
+MUTATION_TWEAK_STD         = getattr(config, "MUTATION_TWEAK_STD", 0.0001)       # N(0, std)
 
 # When TickEngine calls pick_mutants(..., fraction=?), this is its fallback:
 DEFAULT_MUTANT_FRACTION    = getattr(config, "MUTATION_FRACTION_ALIVE", 0.10)

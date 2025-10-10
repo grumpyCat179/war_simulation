@@ -1,10 +1,9 @@
 # final_war_sim/engine/grid.py
 from __future__ import annotations
 import torch
-import config
-
-import torch  # already there
-from torch import Tensor  # add this
+import war_simulation.config as config
+import torch 
+from torch import Tensor 
 def make_grid(device: torch.device) -> torch.Tensor:
     """
     Channels:
@@ -15,8 +14,11 @@ def make_grid(device: torch.device) -> torch.Tensor:
     H, W = config.GRID_HEIGHT, config.GRID_WIDTH
     g = torch.zeros((3, H, W), dtype=config.TORCH_DTYPE, device=device)
     # walls
-    g[0, 0, :] = 1.0; g[0, H-1, :] = 1.0; g[0, :, 0] = 1.0; g[0, :, W-1] = 1.0
-    g[2].fill_(-1.0)
+    g[0, 0, :] = 1.0#top row
+    g[0, H-1, :] = 1.0#bottom row
+    g[0, :, 0] = 1.0#left column
+    g[0, :, W-1] = 1.0#right column
+    g[2].fill_(-1.0)#mark all cells empty of agents.WHole agent id layer set to -1
     return g
 
 def assert_on_same_device(*tensors: torch.Tensor) -> None:
@@ -31,3 +33,4 @@ def assert_on_same_device(*tensors: torch.Tensor) -> None:
             raise RuntimeError(f"Device mismatch: {dev} vs {t.device}")
         if t.is_floating_point() and t.dtype != config.TORCH_DTYPE:
             raise RuntimeError(f"Dtype mismatch: expected {config.TORCH_DTYPE}, got {t.dtype}")
+
